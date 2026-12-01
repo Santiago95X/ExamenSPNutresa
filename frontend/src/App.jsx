@@ -4,6 +4,7 @@ import Fondo from './components/Fondo';
 import Confirmacion from './components/Confirmacion';
 import Editoriales from './components/Editoriales';
 import Comics from './components/Comics';
+import Personajes from './components/Personajes';
 
 const formatoDinero = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'USD' });
 
@@ -128,10 +129,20 @@ export default function App() {
           >
             <span className="pestana-numero">02</span> Cómics
           </button>
+          <button
+            role="tab"
+            aria-selected={vista === 'personajes'}
+            className={`pestana ${vista === 'personajes' ? 'pestana--activa' : ''}`}
+            onClick={() => setVista('personajes')}
+          >
+            <span className="pestana-numero">03</span> Personajes
+          </button>
         </nav>
 
         <main>
-          {vista === 'editoriales' ? <Editoriales {...compartido} /> : <Comics {...compartido} />}
+          {vista === 'editoriales' && <Editoriales {...compartido} />}
+          {vista === 'comics' && <Comics {...compartido} />}
+          {vista === 'personajes' && <Personajes />}
         </main>
 
         <footer className="pie">
