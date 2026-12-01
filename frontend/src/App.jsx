@@ -142,7 +142,7 @@ export default function App() {
         <main>
           {vista === 'editoriales' && <Editoriales {...compartido} />}
           {vista === 'comics' && <Comics {...compartido} />}
-          {vista === 'personajes' && <Personajes />}
+          {vista === 'personajes' && <Personajes {...compartido} />}
         </main>
 
         <footer className="pie">

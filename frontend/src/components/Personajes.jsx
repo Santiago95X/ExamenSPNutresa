@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { EQUIPOS, PERSONAJES } from '../data/personajes';
+import { useEffect, useState } from 'react';
+import { comicsApi, editorialesApi } from '../api';
+import { EQUIPOS, MES_PORTADA, PERSONAJES, comicsDelPersonaje } from '../data/personajes';
 
 const ROLES = {
   heroe: { texto: 'Héroe', clase: 'insignia--verde' },
@@ -7,208 +8,373 @@ const ROLES = {
   villano: { texto: 'Villano', clase: 'insignia--roja' },
 };
 
-// "Doctor Doom" -> "DD", "Thor" -> "TH"
-const iniciales = (nombre) => {
-  const palabras = nombre.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean);
-  return palabras.length > 1
-    ? (palabras[0][0] + palabras[1][0]).toUpperCase()
-    : palabras[0].slice(0, 2).toUpperCase();
-};
+const formatoDinero = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'USD' });
 
-// Número estable a partir del id, para que cada emblema sea distinto
-const semilla = (texto) => [...texto].reduce((acc, c) => (acc * 31 + c.charCodeAt(0)) % 9973, 7);
+// Precios de portada antiguos se leen mejor en centavos: 0.12 -> "12¢"
+const precioPortada = (precio) => (precio < 1 ? `${Math.round(precio * 100)}¢` : formatoDinero.format(precio));
+
+const tituloDebut = (p) => `${p.primeraAparicion.comic} #${p.primeraAparicion.numero}`;
+
+const sinTildes = (texto) =>
+  texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
 
 /**
- * Emblema original (SVG generado): marco hexagonal, anillo de marcas y las iniciales.
- * No usa logos ni imágenes oficiales.
+ * Imagen del personaje:
+ *  1) "imagen" propia (frontend/public/personajes/...), si la configuraste en personajes.js;
+ *  2) si no, la foto del actor de Wikimedia Commons;
+ *  3) si ninguna carga, las iniciales.
  */
-function Emblema({ personaje, grande = false }) {
+function Foto({ personaje, className = '' }) {
+  const [fallo, setFallo] = useState(false);
   const color = EQUIPOS[personaje.equipo].color;
-  const s = semilla(personaje.id);
-  const marcas = 8 + (s % 5) * 2; // entre 8 y 16 marcas en el anillo
-  const giro = s % 360;
-  const tam = grande ? 220 : 120;
-
+  const src = personaje.imagen || personaje.foto?.url;
+  if (fallo || !src) {
+    const iniciales = personaje.nombre
+      .split(/\s+/)
+      .map((p) => p[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+    return (
+      <div className={`foto foto--vacia ${className}`} style={{ '--color-equipo': color }}>
+        {iniciales}
+      </div>
+    );
+  }
   return (
-    <svg viewBox="0 0 120 120" width={tam} height={tam} className="emblema" aria-hidden="true">
-      <defs>
-        <radialGradient id={`brillo-${personaje.id}`} cx="50%" cy="45%" r="55%">
-          <stop offset="0" stopColor={color} stopOpacity="0.55" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="60" cy="60" r="56" fill={`url(#brillo-${personaje.id})`} />
-      <g className="emblema-anillo" style={{ transformOrigin: '60px 60px', transform: `rotate(${giro}deg)` }}>
-        {Array.from({ length: marcas }, (_, i) => (
-          <rect
-            key={i}
-            x="58.5"
-            y="6"
-            width="3"
-            height={i % 2 ? 6 : 10}
-            fill={color}
-            opacity={i % 2 ? 0.45 : 0.9}
-            transform={`rotate(${(360 / marcas) * i} 60 60)`}
-          />
-        ))}
-      </g>
-      <polygon
-        points="60,22 93,41 93,79 60,98 27,79 27,41"
-        fill="rgba(5,7,10,0.85)"
-        stroke={color}
-        strokeWidth="2"
-      />
-      <polygon
-        points="60,30 86,45 86,75 60,90 34,75 34,45"
-        fill="none"
-        stroke={color}
-        strokeOpacity="0.35"
-        strokeWidth="1"
-      />
-      <text
-        x="60"
-        y="61"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fill="#fff"
-        fontFamily="Bebas Neue, Impact, sans-serif"
-        fontSize="30"
-        letterSpacing="1"
-        style={{ filter: `drop-shadow(0 0 6px ${color})` }}
-      >
-        {iniciales(personaje.nombre)}
-      </text>
-    </svg>
+    <img
+      className={`foto ${className}`}
+      src={src}
+      alt={personaje.imagen ? personaje.nombre : `${personaje.actor}, quien interpreta a ${personaje.nombre}`}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFallo(true)}
+    />
   );
 }
 
-// Muestra la imagen propia si existe; si no, el emblema
-function Retrato({ personaje, grande }) {
-  const [fallo, setFallo] = useState(false);
-  if (personaje.imagen && !fallo) {
-    return (
-      <img
-        className="retrato-imagen"
-        src={personaje.imagen}
-        alt={personaje.nombre}
-        onError={() => setFallo(true)}
-      />
-    );
-  }
-  return <Emblema personaje={personaje} grande={grande} />;
+function CreditoFoto({ foto }) {
+  if (!foto) return null;
+  return (
+    <p className="credito">
+      Foto:{' '}
+      <a href={foto.fuente} target="_blank" rel="noreferrer">
+        {foto.autor}
+      </a>{' '}
+      · {foto.licencia} · Wikimedia Commons
+    </p>
+  );
 }
 
-export default function Personajes() {
+/** Ficha completa del personaje: biografía, primera aparición y cómics de tu catálogo. */
+function Ficha({ personaje, comics, onAgregarDebut, agregando, onCerrar }) {
+  const info = EQUIPOS[personaje.equipo];
+  const enCatalogo = comicsDelPersonaje(personaje, comics);
+  const total = enCatalogo.reduce((suma, c) => suma + (c.precio ?? 0), 0);
+  const debutYaEsta = comics.some((c) => sinTildes(c.titulo) === sinTildes(tituloDebut(personaje)));
+  const { comic, numero, anio, precio } = personaje.primeraAparicion;
+
+  useEffect(() => {
+    const alPresionar = (e) => e.key === 'Escape' && onCerrar();
+    window.addEventListener('keydown', alPresionar);
+    return () => window.removeEventListener('keydown', alPresionar);
+  }, [onCerrar]);
+
+  return (
+    <div className="modal-fondo" onClick={onCerrar}>
+      <article
+        className="panel ficha"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ficha-nombre"
+        style={{ '--color-equipo': info.color }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button className="ficha-cerrar" onClick={onCerrar} aria-label="Cerrar ficha">
+          ✕
+        </button>
+
+        <div className="ficha-lateral">
+          <Foto personaje={personaje} className="ficha-foto" />
+          {!personaje.imagen && <CreditoFoto foto={personaje.foto} />}
+          <dl className="ficha-datos">
+            <div>
+              <dt>Actor / actriz</dt>
+              <dd>{personaje.actor}</dd>
+            </div>
+            <div>
+              <dt>Equipo</dt>
+              <dd>{info.nombre}</dd>
+            </div>
+            <div>
+              <dt>Creado por</dt>
+              <dd>{personaje.creadores}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="ficha-cuerpo">
+          <span className="tarjeta-equipo">{info.nombre}</span>
+          <h3 id="ficha-nombre">{personaje.nombre}</h3>
+          <p className="tarjeta-identidad">{personaje.identidad}</p>
+          <div className="tarjeta-insignias">
+            <span className={`insignia ${ROLES[personaje.rol].clase}`}>{ROLES[personaje.rol].texto}</span>
+            <span className="insignia insignia--gris">{personaje.enTrailer ? '▶ En tráiler' : 'Sin aparecer'}</span>
+          </div>
+
+          <h4>Biografía</h4>
+          <p className="ficha-bio">{personaje.biografia}</p>
+
+          <h4>Primera aparición</h4>
+          <div className="debut">
+            <div>
+              <span>Cómic</span>
+              <strong>
+                {comic} #{numero}
+              </strong>
+            </div>
+            <div>
+              <span>Año</span>
+              <strong>{anio}</strong>
+            </div>
+            <div>
+              <span>Precio de portada</span>
+              <strong>{precioPortada(precio)}</strong>
+            </div>
+          </div>
+          <button
+            className="btn btn--primario btn--bloque"
+            disabled={debutYaEsta || agregando}
+            onClick={() => onAgregarDebut(personaje)}
+          >
+            {debutYaEsta ? '✓ Su debut ya está en tu catálogo' : agregando ? 'Agregando…' : '+ Agregar su debut al catálogo'}
+          </button>
+
+          <h4>
+            En tu catálogo · {enCatalogo.length} {enCatalogo.length === 1 ? 'cómic' : 'cómics'}
+            {enCatalogo.length > 0 && <span className="ficha-total"> · {formatoDinero.format(total)}</span>}
+          </h4>
+          {enCatalogo.length === 0 ? (
+            <p className="ficha-vacio">Ningún cómic de tu catálogo menciona a este personaje en el título.</p>
+          ) : (
+            <ul className="ficha-comics">
+              {enCatalogo.map((c) => (
+                <li key={c.id}>
+                  <span className="ficha-comic-titulo">{c.titulo}</span>
+                  <span className="mono">{c.fechaPublicacion?.slice(0, 4) ?? '—'}</span>
+                  <span className="mono">{formatoDinero.format(c.precio ?? 0)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </article>
+    </div>
+  );
+}
+
+export default function Personajes({ editoriales, comics, recargar, notificar }) {
   const [equipo, setEquipo] = useState('todos');
   const [soloTrailer, setSoloTrailer] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
+  const [seleccionado, setSeleccionado] = useState(null);
+  const [agregando, setAgregando] = useState(false);
 
   const villano = PERSONAJES.find((p) => p.rol === 'villano');
+  const texto = sinTildes(busqueda.trim());
+  const coincide = (p) =>
+    !texto || [p.nombre, p.identidad, p.actor, EQUIPOS[p.equipo].nombre].some((campo) => sinTildes(campo).includes(texto));
+
   const resto = PERSONAJES.filter(
     (p) =>
       p.rol !== 'villano' &&
       (equipo === 'todos' || p.equipo === equipo) &&
-      (!soloTrailer || p.enTrailer),
+      (!soloTrailer || p.enTrailer) &&
+      coincide(p),
   );
-
+  const mostrarVillano = equipo === 'todos' && coincide(villano);
   const enTrailer = PERSONAJES.filter((p) => p.enTrailer).length;
+
+  /**
+   * Guarda la primera aparición del personaje como un cómic real en la API,
+   * asociado a la editorial "Marvel" (si no existe, la crea).
+   */
+  const agregarDebut = async (personaje) => {
+    setAgregando(true);
+    try {
+      let marvel = editoriales.find((e) => /marvel/i.test(e.nombre));
+      if (!marvel) {
+        marvel = await editorialesApi.crear({
+          nombre: 'Marvel Comics',
+          paisOrigen: 'Estados Unidos',
+          anioFundacion: 1939,
+          sitioWeb: 'https://www.marvel.com',
+          activa: true,
+        });
+      }
+      const { numero, anio, precio } = personaje.primeraAparicion;
+      const mes = String(MES_PORTADA[personaje.id] ?? 1).padStart(2, '0');
+      await comicsApi.crear({
+        titulo: tituloDebut(personaje),
+        numeroEdicion: numero,
+        fechaPublicacion: `${anio}-${mes}-01`,
+        precio,
+        esPrimeraEdicion: true,
+        editorial: { id: marvel.id },
+      });
+      notificar(`"${tituloDebut(personaje)}" agregado al catálogo`);
+      await recargar();
+    } catch (error) {
+      notificar(error.message, 'error');
+    } finally {
+      setAgregando(false);
+    }
+  };
 
   return (
     <div className="personajes">
       {/* Amenaza principal */}
-      <section className="panel amenaza" style={{ '--color-equipo': EQUIPOS[villano.equipo].color }}>
-        <div className="amenaza-retrato">
-          <Retrato personaje={villano} grande />
-        </div>
-        <div className="amenaza-info">
-          <span className="panel-codigo amenaza-codigo">⚠ Amenaza nivel omega · {EQUIPOS[villano.equipo].nombre}</span>
-          <h2 className="amenaza-nombre">{villano.nombre}</h2>
-          <p className="amenaza-identidad">
-            {villano.identidad} · interpretado por <strong>{villano.actor}</strong>
-          </p>
-          <p className="amenaza-descripcion">{villano.descripcion}</p>
-          <div className="amenaza-datos">
-            <div>
-              <strong>{enTrailer}</strong>
-              <span>personajes vistos en los tráilers</span>
-            </div>
-            <div>
-              <strong>{PERSONAJES.length - enTrailer}</strong>
-              <span>confirmados sin aparecer aún</span>
-            </div>
-            <div>
-              <strong>18·12·2026</strong>
-              <span>estreno en cines</span>
-            </div>
+      {mostrarVillano && (
+        <section className="panel amenaza" style={{ '--color-equipo': EQUIPOS[villano.equipo].color }}>
+          <div className="amenaza-retrato">
+            <Foto personaje={villano} className="amenaza-foto" />
           </div>
-        </div>
-      </section>
-
-      {/* Filtros */}
-      <div className="filtro-equipos" role="group" aria-label="Filtrar por equipo">
-        <button
-          className={`chip ${equipo === 'todos' ? 'chip--activo' : ''}`}
-          onClick={() => setEquipo('todos')}
-        >
-          Todos
-        </button>
-        {Object.entries(EQUIPOS)
-          .filter(([clave]) => clave !== 'latveria')
-          .map(([clave, info]) => (
-            <button
-              key={clave}
-              className={`chip ${equipo === clave ? 'chip--activo' : ''}`}
-              style={{ '--color-equipo': info.color }}
-              onClick={() => setEquipo(clave)}
-            >
-              <span className="chip-punto" />
-              {info.nombre}
+          <div className="amenaza-info">
+            <span className="panel-codigo amenaza-codigo">
+              ⚠ Amenaza nivel omega · {EQUIPOS[villano.equipo].nombre}
+            </span>
+            <h2 className="amenaza-nombre">{villano.nombre}</h2>
+            <p className="amenaza-identidad">
+              {villano.identidad} · interpretado por <strong>{villano.actor}</strong>
+            </p>
+            <p className="amenaza-descripcion">{villano.biografia}</p>
+            <div className="amenaza-datos">
+              <div>
+                <strong>{villano.primeraAparicion.anio}</strong>
+                <span>debut · {tituloDebut(villano)}</span>
+              </div>
+              <div>
+                <strong>{enTrailer}</strong>
+                <span>personajes en los tráilers</span>
+              </div>
+              <div>
+                <strong>18·12·2026</strong>
+                <span>estreno en cines</span>
+              </div>
+            </div>
+            <button className="btn btn--primario amenaza-boton" onClick={() => setSeleccionado(villano)}>
+              Ver ficha completa
             </button>
-          ))}
-        <label className="interruptor interruptor--chip">
-          <input type="checkbox" checked={soloTrailer} onChange={(e) => setSoloTrailer(e.target.checked)} />
-          <span className="interruptor-pista" />
-          <span>Solo vistos en tráiler</span>
-        </label>
+          </div>
+        </section>
+      )}
+
+      {/* Buscador y filtros */}
+      <div className="panel barra-personajes">
+        <input
+          className="buscador buscador--grande"
+          type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar personaje, identidad, actor o equipo…"
+          aria-label="Buscar personajes"
+        />
+        <div className="filtro-equipos" role="group" aria-label="Filtrar por equipo">
+          <button
+            className={`chip ${equipo === 'todos' ? 'chip--activo' : ''}`}
+            onClick={() => setEquipo('todos')}
+          >
+            Todos
+          </button>
+          {Object.entries(EQUIPOS)
+            .filter(([clave]) => clave !== 'latveria')
+            .map(([clave, info]) => (
+              <button
+                key={clave}
+                className={`chip ${equipo === clave ? 'chip--activo' : ''}`}
+                style={{ '--color-equipo': info.color }}
+                onClick={() => setEquipo(clave)}
+              >
+                <span className="chip-punto" />
+                {info.nombre}
+              </button>
+            ))}
+          <label className="interruptor interruptor--chip">
+            <input type="checkbox" checked={soloTrailer} onChange={(e) => setSoloTrailer(e.target.checked)} />
+            <span className="interruptor-pista" />
+            <span>Solo vistos en tráiler</span>
+          </label>
+        </div>
       </div>
 
       {/* Tarjetas */}
       <div className="rejilla-personajes">
         {resto.map((p) => {
           const info = EQUIPOS[p.equipo];
+          const enCatalogo = comicsDelPersonaje(p, comics).length;
           return (
             <article
               key={p.id}
               className={`panel tarjeta-personaje ${p.enTrailer ? '' : 'tarjeta-personaje--pendiente'}`}
               style={{ '--color-equipo': info.color }}
             >
-              <div className="tarjeta-retrato">
-                <Retrato personaje={p} />
-              </div>
-              <div className="tarjeta-cuerpo">
-                <span className="tarjeta-equipo">{info.nombre}</span>
-                <h3>{p.nombre}</h3>
-                <p className="tarjeta-identidad">{p.identidad}</p>
-                <p className="tarjeta-actor">{p.actor}</p>
-                <p className="tarjeta-descripcion">{p.descripcion}</p>
-                <div className="tarjeta-insignias">
-                  <span className={`insignia ${ROLES[p.rol].clase}`}>{ROLES[p.rol].texto}</span>
-                  {p.enTrailer ? (
-                    <span className="insignia insignia--gris">▶ En tráiler</span>
-                  ) : (
-                    <span className="insignia insignia--gris">Sin aparecer</span>
-                  )}
+              <button className="tarjeta-boton" onClick={() => setSeleccionado(p)} aria-label={`Ver ficha de ${p.nombre}`}>
+                <div className="tarjeta-retrato">
+                  <Foto personaje={p} />
+                  <span className="tarjeta-anio">{p.primeraAparicion.anio}</span>
                 </div>
-              </div>
+                <div className="tarjeta-cuerpo">
+                  <span className="tarjeta-equipo">{info.nombre}</span>
+                  <h3>{p.nombre}</h3>
+                  <p className="tarjeta-identidad">{p.identidad}</p>
+                  <p className="tarjeta-actor">{p.actor}</p>
+                  <p className="tarjeta-descripcion">{p.resumen}</p>
+                  <dl className="tarjeta-cifras">
+                    <div>
+                      <dt>Debut</dt>
+                      <dd>{p.primeraAparicion.anio}</dd>
+                    </div>
+                    <div>
+                      <dt>Portada</dt>
+                      <dd>{precioPortada(p.primeraAparicion.precio)}</dd>
+                    </div>
+                    <div>
+                      <dt>En catálogo</dt>
+                      <dd>{enCatalogo}</dd>
+                    </div>
+                  </dl>
+                  <div className="tarjeta-insignias">
+                    <span className={`insignia ${ROLES[p.rol].clase}`}>{ROLES[p.rol].texto}</span>
+                    <span className="insignia insignia--gris">{p.enTrailer ? '▶ En tráiler' : 'Sin aparecer'}</span>
+                  </div>
+                </div>
+              </button>
             </article>
           );
         })}
-        {resto.length === 0 && <p className="vacio">Ningún personaje coincide con los filtros.</p>}
+        {resto.length === 0 && !mostrarVillano && (
+          <p className="vacio">Ningún personaje coincide con la búsqueda.</p>
+        )}
       </div>
 
       <p className="nota-fuentes">
-        Personajes según la cobertura de prensa de los tráilers oficiales. Emblemas originales generados
-        por la app; no se usan imágenes ni logos oficiales.
+        Personajes según la cobertura de prensa de los tráilers oficiales. Las fotos son de los actores y
+        actrices, tomadas de Wikimedia Commons con licencias libres (crédito en cada ficha). Datos de
+        cómics de referencia: verifícalos antes de presentar.
       </p>
+
+      {seleccionado && (
+        <Ficha
+          personaje={seleccionado}
+          comics={comics}
+          agregando={agregando}
+          onAgregarDebut={agregarDebut}
+          onCerrar={() => setSeleccionado(null)}
+        />
+      )}
     </div>
   );
 }
