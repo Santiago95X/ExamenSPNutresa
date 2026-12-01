@@ -236,10 +236,10 @@ npm run dev
 
 | Campo | Valor |
 |-------|-------|
-| Nombre(s) del equipo | _(completar)_ |
-| Documento / código | _(completar)_ |
-| Grupo | _(completar)_ |
-| Link del repositorio | _(completar)_ |
+| Estudiante | Santiago Padilla Valencia |
+| Modalidad | Individual |
+| Código | _(pendiente)_ |
+| Link del repositorio | https://github.com/Santiago95X/ExamenSPNutresa |
 
 ---
 
