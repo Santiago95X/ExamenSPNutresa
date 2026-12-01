@@ -1,0 +1,161 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: #f4f5f7;
+  color: #1f2328;
+}
+
+.contenedor {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 20px;
+  margin: 24px 0 12px;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+}
+
+nav button {
+  background: #fff;
+  color: #1f2328;
+  border: 1px solid #d0d7de;
+}
+
+nav button.activa {
+  background: #c62828;
+  color: #fff;
+  border-color: #c62828;
+}
+
+section {
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  padding: 8px 24px 24px;
+}
+
+.formulario {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+}
+
+input,
+select {
+  padding: 8px 10px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
+button {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(0.92);
+}
+
+button.secundario {
+  background: #fff;
+  color: #1f2328;
+  border-color: #d0d7de;
+}
+
+button.peligro {
+  background: #c62828;
+}
+
+.acciones {
+  display: flex;
+  gap: 8px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid #eaeef2;
+}
+
+th {
+  background: #f6f8fa;
+  font-weight: 600;
+}
+
+td.vacio {
+  text-align: center;
+  color: #656d76;
+  padding: 24px;
+}
+
+.error {
+  background: #ffebe9;
+  color: #a40e26;
+  border: 1px solid #ffcecb;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.aviso {
+  background: #fff8c5;
+  border: 1px solid #eedc82;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
