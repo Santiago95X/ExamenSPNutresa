@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { editorialesApi } from '../api';
 
 // Valores iniciales del formulario (los 5 atributos de Editorial)
@@ -10,23 +10,24 @@ const FORM_VACIO = {
   activa: true,
 };
 
-export default function Editoriales() {
-  const [editoriales, setEditoriales] = useState([]);
+export default function Editoriales({ editoriales, comics, recargar, notificar, confirmar }) {
   const [form, setForm] = useState(FORM_VACIO);
   const [editandoId, setEditandoId] = useState(null); // null = creando, id = editando
-  const [error, setError] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
-  const cargar = async () => {
-    try {
-      setEditoriales(await editorialesApi.listar());
-    } catch (e) {
-      setError(e.message);
-    }
-  };
+  // Cuántos cómics tiene cada editorial (para mostrarlo en la tabla)
+  const comicsPorEditorial = comics.reduce((conteo, c) => {
+    const id = c.editorial?.id;
+    if (id) conteo[id] = (conteo[id] ?? 0) + 1;
+    return conteo;
+  }, {});
 
-  useEffect(() => {
-    cargar();
-  }, []);
+  const texto = busqueda.trim().toLowerCase();
+  const filtradas = editoriales.filter(
+    (e) =>
+      e.nombre.toLowerCase().includes(texto) || (e.paisOrigen ?? '').toLowerCase().includes(texto),
+  );
 
   const cambiar = (e) => {
     const { name, value, type, checked } = e.target;
@@ -35,18 +36,22 @@ export default function Editoriales() {
 
   const guardar = async (e) => {
     e.preventDefault();
-    setError('');
+    setGuardando(true);
     const datos = { ...form, anioFundacion: Number(form.anioFundacion) };
     try {
       if (editandoId) {
         await editorialesApi.actualizar(editandoId, datos);
+        notificar(`Editorial "${datos.nombre}" actualizada`);
       } else {
         await editorialesApi.crear(datos);
+        notificar(`Editorial "${datos.nombre}" registrada`);
       }
       cancelar();
-      cargar();
-    } catch (e) {
-      setError(e.message);
+      await recargar();
+    } catch (error) {
+      notificar(error.message, 'error');
+    } finally {
+      setGuardando(false);
     }
   };
 
@@ -59,6 +64,7 @@ export default function Editoriales() {
       sitioWeb: editorial.sitioWeb ?? '',
       activa: Boolean(editorial.activa),
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const cancelar = () => {
@@ -67,95 +73,157 @@ export default function Editoriales() {
   };
 
   const eliminar = async (editorial) => {
-    if (!window.confirm(`¿Eliminar la editorial "${editorial.nombre}"?`)) return;
-    setError('');
+    const ok = await confirmar(
+      `Eliminar "${editorial.nombre}"`,
+      'Esta editorial será borrada del archivo. Esta acción no se puede deshacer.',
+    );
+    if (!ok) return;
     try {
       await editorialesApi.eliminar(editorial.id);
       if (editandoId === editorial.id) cancelar();
-      cargar();
-    } catch (e) {
-      setError(e.message);
+      notificar(`Editorial "${editorial.nombre}" eliminada`);
+      await recargar();
+    } catch (error) {
+      // Por ejemplo, el 409 cuando todavía tiene cómics asociados
+      notificar(error.message, 'error');
     }
   };
 
   return (
-    <section>
-      <h2>{editandoId ? 'Editar editorial' : 'Nueva editorial'}</h2>
+    <div className="vista">
+      <form onSubmit={guardar} className="panel formulario">
+        <div className="panel-cabecera">
+          <span className="panel-codigo">{editandoId ? 'MODO EDICIÓN' : 'NUEVO REGISTRO'}</span>
+          <h2>{editandoId ? 'Editar editorial' : 'Registrar editorial'}</h2>
+        </div>
 
-      <form onSubmit={guardar} className="formulario">
-        <label>
-          Nombre
-          <input name="nombre" value={form.nombre} onChange={cambiar} required />
+        <label className="campo">
+          <span>Nombre</span>
+          <input name="nombre" value={form.nombre} onChange={cambiar} placeholder="DC Comics" required />
         </label>
-        <label>
-          País de origen
-          <input name="paisOrigen" value={form.paisOrigen} onChange={cambiar} required />
-        </label>
-        <label>
-          Año de fundación
+        <label className="campo">
+          <span>País de origen</span>
           <input
-            name="anioFundacion"
-            type="number"
-            value={form.anioFundacion}
+            name="paisOrigen"
+            value={form.paisOrigen}
             onChange={cambiar}
+            placeholder="Estados Unidos"
             required
           />
         </label>
-        <label>
-          Sitio web
-          <input name="sitioWeb" type="url" value={form.sitioWeb} onChange={cambiar} required />
+        <label className="campo">
+          <span>Año de fundación</span>
+          <input
+            name="anioFundacion"
+            type="number"
+            min="1800"
+            max="2100"
+            value={form.anioFundacion}
+            onChange={cambiar}
+            placeholder="1934"
+            required
+          />
         </label>
-        <label className="check">
+        <label className="campo">
+          <span>Sitio web</span>
+          <input
+            name="sitioWeb"
+            type="url"
+            value={form.sitioWeb}
+            onChange={cambiar}
+            placeholder="https://www.dc.com"
+            required
+          />
+        </label>
+        <label className="interruptor">
           <input name="activa" type="checkbox" checked={form.activa} onChange={cambiar} />
-          Activa
+          <span className="interruptor-pista" />
+          <span>Editorial activa</span>
         </label>
+
         <div className="acciones">
-          <button type="submit">{editandoId ? 'Guardar cambios' : 'Crear'}</button>
+          <button type="submit" className="btn btn--primario" disabled={guardando}>
+            {guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Registrar'}
+          </button>
           {editandoId && (
-            <button type="button" className="secundario" onClick={cancelar}>
+            <button type="button" className="btn btn--fantasma" onClick={cancelar}>
               Cancelar
             </button>
           )}
         </div>
       </form>
 
-      {error && <p className="error">{error}</p>}
+      <section className="panel listado">
+        <div className="panel-cabecera panel-cabecera--fila">
+          <div>
+            <span className="panel-codigo">ARCHIVO // {filtradas.length} REGISTROS</span>
+            <h2>Editoriales</h2>
+          </div>
+          <input
+            className="buscador"
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre o país…"
+            aria-label="Buscar editoriales"
+          />
+        </div>
 
-      <h2>Editoriales</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Nombre</th>
-            <th>País</th>
-            <th>Fundación</th>
-            <th>Sitio web</th>
-            <th>Activa</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {editoriales.length === 0 && (
-            <tr>
-              <td colSpan="6" className="vacio">No hay editoriales registradas</td>
-            </tr>
-          )}
-          {editoriales.map((ed) => (
-            <tr key={ed.id}>
-              <td>{ed.nombre}</td>
-              <td>{ed.paisOrigen}</td>
-              <td>{ed.anioFundacion}</td>
-              <td>
-                <a href={ed.sitioWeb} target="_blank" rel="noreferrer">{ed.sitioWeb}</a>
-              </td>
-              <td>{ed.activa ? 'Sí' : 'No'}</td>
-              <td className="acciones">
-                <button onClick={() => editar(ed)}>Editar</button>
-                <button className="peligro" onClick={() => eliminar(ed)}>Eliminar</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+        <div className="tabla-contenedor">
+          <table>
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>País</th>
+                <th>Fundación</th>
+                <th>Sitio web</th>
+                <th>Cómics</th>
+                <th>Estado</th>
+                <th aria-label="Acciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtradas.length === 0 && (
+                <tr>
+                  <td colSpan="7" className="vacio">
+                    {editoriales.length === 0
+                      ? 'El archivo está vacío. Registra la primera editorial.'
+                      : 'Ninguna editorial coincide con la búsqueda.'}
+                  </td>
+                </tr>
+              )}
+              {filtradas.map((ed) => (
+                <tr key={ed.id} className={editandoId === ed.id ? 'fila--editando' : ''}>
+                  <td className="celda-titulo">{ed.nombre}</td>
+                  <td>{ed.paisOrigen}</td>
+                  <td className="mono">{ed.anioFundacion}</td>
+                  <td>
+                    <a href={ed.sitioWeb} target="_blank" rel="noreferrer">
+                      {ed.sitioWeb?.replace(/^https?:\/\//, '')}
+                    </a>
+                  </td>
+                  <td className="mono">{comicsPorEditorial[ed.id] ?? 0}</td>
+                  <td>
+                    <span className={`insignia ${ed.activa ? 'insignia--verde' : 'insignia--gris'}`}>
+                      {ed.activa ? 'Activa' : 'Inactiva'}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="acciones acciones--tabla">
+                      <button className="btn btn--mini" onClick={() => editar(ed)}>
+                        Editar
+                      </button>
+                      <button className="btn btn--mini btn--peligro" onClick={() => eliminar(ed)}>
+                        Eliminar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   );
 }
