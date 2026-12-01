@@ -30,6 +30,21 @@ export const PORTADAS = {
   'infinity gauntlet': null,
   'dragon ball vol. 1': null,
   spawn: null,
+  // Primeras apariciones de los personajes
+  'captain america comics': null,
+  'journey into mystery': null,
+  'tales of suspense': null,
+  'young avengers': null,
+  'captain america: sam wilson': null,
+  'ms. marvel': null,
+  'uncanny x-men': null,
+  'black panther (vol. 4)': null,
+  'the avengers': null,
+  'inhumans (vol. 2)': null,
+  'captain america': null,
+  'iron man': null,
+  'the sentry': null,
+  'giant-size x-men': null,
 };
 
 /**

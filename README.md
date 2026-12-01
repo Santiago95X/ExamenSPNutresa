@@ -261,7 +261,7 @@ npm install                     # solo la primera vez
 npm run dev
 ```
 
-- La API **arranca con datos de ejemplo** (5 editoriales y 9 cómics) desde `src/main/resources/data.sql`, así no aparece vacía aunque H2 sea en memoria.
+- La API **arranca con datos de ejemplo** (5 editoriales y 25 cómics, incluidas las primeras apariciones de los personajes con su precio de portada original) desde `src/main/resources/data.sql`, así no aparece vacía aunque H2 sea en memoria.
 - Si el front se abre con la API apagada, muestra un aviso con el comando para encenderla y **se reconecta solo** cuando la API arranca.
 - Consola H2: `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:comicsdb`, usuario `sa`, sin contraseña).
 

@@ -23,3 +23,22 @@ INSERT INTO comics (id, titulo, numero_edicion, fecha_publicacion, precio, es_pr
   ('a57c0d8e-3b9f-4c4a-5e7d-1f2b8a4c6d00', 'Infinity Gauntlet',          1, '1991-07-01', 15.99, FALSE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
   ('b68d1e9f-4c0a-4d5b-6f8e-2a3c9b5d7e11', 'Dragon Ball Vol. 1',         1, '1984-12-03', 9.99,  TRUE,  '8b2e1d3c-5f6a-4b8c-0d9e-2f3a4b5c6d7e'),
   ('c79e2f0a-5d1b-4e6c-7a9f-3b4d0c6e8f22', 'Spawn',                      1, '1992-05-01', 1.95,  TRUE,  '9c3f2e4d-6a7b-4c9d-1e0f-3a4b5c6d7e8f');
+
+-- Primeras apariciones de los personajes de la pestaña Personajes (precio de portada original, USD)
+INSERT INTO comics (id, titulo, numero_edicion, fecha_publicacion, precio, es_primera_edicion, editorial_id) VALUES
+  ('d0000001-0000-4000-8000-000000000001', 'Captain America Comics', 1, '1941-03-01', 0.10, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000002-0000-4000-8000-000000000002', 'Journey into Mystery', 83, '1962-08-01', 0.10, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000003-0000-4000-8000-000000000003', 'Tales of Suspense', 75, '1966-03-01', 0.12, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000004-0000-4000-8000-000000000004', 'Young Avengers', 1, '2005-04-01', 2.99, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000005-0000-4000-8000-000000000005', 'Captain America: Sam Wilson', 6, '2016-04-01', 3.99, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000006-0000-4000-8000-000000000006', 'Ms. Marvel', 16, '1978-04-01', 0.35, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000007-0000-4000-8000-000000000007', 'Uncanny X-Men', 266, '1990-08-01', 1.00, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000008-0000-4000-8000-000000000008', 'Black Panther (vol. 4)', 2, '2005-05-01', 2.99, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000009-0000-4000-8000-000000000009', 'The Avengers', 62, '1969-03-01', 0.12, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000010-0000-4000-8000-000000000010', 'Fantastic Four', 1, '1961-11-01', 0.10, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000011-0000-4000-8000-000000000011', 'Inhumans (vol. 2)', 5, '1999-03-01', 2.99, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000012-0000-4000-8000-000000000012', 'The Avengers', 43, '1967-08-01', 0.12, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000013-0000-4000-8000-000000000013', 'Captain America', 323, '1986-11-01', 0.75, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000014-0000-4000-8000-000000000014', 'Iron Man', 219, '1987-06-01', 0.75, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000015-0000-4000-8000-000000000015', 'The Sentry', 1, '2000-09-01', 2.99, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d'),
+  ('d0000016-0000-4000-8000-000000000016', 'Giant-Size X-Men', 1, '1975-05-01', 0.50, TRUE, '6a1d0c2b-4e5f-4a7b-9c8d-1e2f3a4b5c6d');
