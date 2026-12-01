@@ -405,11 +405,6 @@ export default function Personajes({ editoriales, comics, recargar, notificar })
         )}
       </div>
 
-      <p className="nota-fuentes">
-        Personajes según la cobertura de prensa de los tráilers oficiales. Las fotos son de los actores y
-        actrices, tomadas de Wikimedia Commons con licencias libres (crédito en cada ficha). Datos de
-        cómics de referencia: verifícalos antes de presentar.
-      </p>
 
       {seleccionado && (
         <Ficha

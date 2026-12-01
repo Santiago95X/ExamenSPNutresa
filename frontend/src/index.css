@@ -1145,12 +1145,6 @@ tbody tr:hover {
   gap: 6px;
 }
 
-.nota-fuentes {
-  margin: 0;
-  font-size: 13px;
-  color: var(--acero-400);
-  text-align: center;
-}
 
 @media (max-width: 760px) {
   .amenaza {
@@ -1615,18 +1609,6 @@ tbody tr:hover {
 .modal p {
   margin: 0 0 18px;
   color: var(--texto-suave);
-}
-
-/* ---------------------------------------------------------
-   PIE
-   --------------------------------------------------------- */
-.pie {
-  margin-top: 40px;
-  text-align: center;
-  font-family: var(--fuente-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--acero-400);
 }
 
 /* ---------------------------------------------------------

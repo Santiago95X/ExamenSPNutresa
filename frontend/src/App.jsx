@@ -162,10 +162,6 @@ export default function App() {
           {vista === 'comics' && <Comics {...compartido} />}
           {vista === 'personajes' && <Personajes {...compartido} />}
         </main>
-
-        <footer className="pie">
-          Examen 1 · Spring Boot + React · Nutresa — diseño original inspirado en el cómic
-        </footer>
       </div>
 
       <div className="notificaciones" aria-live="polite">
