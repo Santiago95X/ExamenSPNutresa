@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { FONDOS } from '../data/imagenes';
 
 /**
  * Fondo animado "Día del Juicio": diseño original (sin imágenes con derechos de autor).
@@ -8,6 +9,24 @@ import { useEffect, useRef } from 'react';
  */
 export default function Fondo() {
   const canvasRef = useRef(null);
+  const fondoRef = useRef(null);
+
+  // Progreso del scroll (0 = arriba, 1 = abajo) para cruzar las imágenes de fondo
+  useEffect(() => {
+    if (!FONDOS.arriba && !FONDOS.abajo) return;
+    const actualizar = () => {
+      const maximo = document.documentElement.scrollHeight - window.innerHeight;
+      const progreso = maximo > 0 ? Math.min(1, Math.max(0, window.scrollY / maximo)) : 0;
+      fondoRef.current?.style.setProperty('--progreso', progreso.toFixed(3));
+    };
+    actualizar();
+    window.addEventListener('scroll', actualizar, { passive: true });
+    window.addEventListener('resize', actualizar);
+    return () => {
+      window.removeEventListener('scroll', actualizar);
+      window.removeEventListener('resize', actualizar);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -85,8 +104,14 @@ export default function Fondo() {
   }, []);
 
   return (
-    <div className="fondo" aria-hidden="true">
+    <div className="fondo" aria-hidden="true" ref={fondoRef}>
       <div className="fondo-cielo" />
+      {FONDOS.arriba && (
+        <div className="fondo-imagen fondo-imagen--arriba" style={{ backgroundImage: `url("${FONDOS.arriba}")` }} />
+      )}
+      {FONDOS.abajo && (
+        <div className="fondo-imagen fondo-imagen--abajo" style={{ backgroundImage: `url("${FONDOS.abajo}")` }} />
+      )}
       <div className="fondo-nubes" />
       <div className="fondo-sello">
         <div className="sello-anillo sello-anillo--exterior" />

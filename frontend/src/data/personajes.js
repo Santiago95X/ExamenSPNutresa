@@ -519,12 +519,24 @@ const normalizar = (texto) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
+/**
+ * ¿Este cómic del catálogo es la primera aparición del personaje?
+ * Acepta el título con el número aparte ("Fantastic Four" + edición 5)
+ * o con el número dentro del título ("Fantastic Four #5").
+ */
+export function esDebut(personaje, comic) {
+  const { comic: nombre, numero } = personaje.primeraAparicion;
+  const t = normalizar(comic.titulo ?? '').trim();
+  return (
+    (t === normalizar(nombre) && comic.numeroEdicion === numero) || t === normalizar(`${nombre} #${numero}`)
+  );
+}
+
 export function comicsDelPersonaje(personaje, comics) {
   const claves = personaje.palabrasClave.map(normalizar);
-  const titulo = normalizar(`${personaje.primeraAparicion.comic} #${personaje.primeraAparicion.numero}`);
   return comics.filter((c) => {
     const t = normalizar(c.titulo);
-    return t.includes(titulo) || claves.some((k) => t.includes(k));
+    return esDebut(personaje, c) || claves.some((k) => t.includes(k));
   });
 }
 

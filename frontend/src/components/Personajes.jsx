@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { comicsApi, editorialesApi } from '../api';
-import { EQUIPOS, MES_PORTADA, PERSONAJES, comicsDelPersonaje } from '../data/personajes';
+import { EQUIPOS, MES_PORTADA, PERSONAJES, comicsDelPersonaje, esDebut } from '../data/personajes';
+import { IMAGENES_PERSONAJES } from '../data/imagenes';
+import Portada from './Portada';
 
 const ROLES = {
   heroe: { texto: 'Héroe', clase: 'insignia--verde' },
@@ -23,15 +25,45 @@ const sinTildes = (texto) =>
 
 /**
  * Imagen del personaje:
- *  1) "imagen" propia (frontend/public/personajes/...), si la configuraste en personajes.js;
- *  2) si no, la foto del actor de Wikimedia Commons;
- *  3) si ninguna carga, las iniciales.
+ *  1) Si configuraste su imagen de cómic (data/imagenes.js), se muestra en grande
+ *     y la foto del actor que lo interpreta aparece en pequeño en la esquina.
+ *  2) Si no, se muestra la foto del actor (Wikimedia Commons).
+ *  3) Si ninguna carga, las iniciales.
  */
 function Foto({ personaje, className = '' }) {
   const [fallo, setFallo] = useState(false);
+  const [falloComic, setFalloComic] = useState(false);
   const color = EQUIPOS[personaje.equipo].color;
-  const src = personaje.imagen || personaje.foto?.url;
-  if (fallo || !src) {
+  const imagenComic = IMAGENES_PERSONAJES[personaje.id] ?? personaje.imagen ?? null;
+  const fotoActor = !fallo ? personaje.foto?.url : null;
+
+  if (imagenComic && !falloComic) {
+    return (
+      <div className={`retrato-doble ${className}`}>
+        <img
+          className="foto"
+          src={imagenComic}
+          alt={`${personaje.nombre} en los cómics`}
+          loading="lazy"
+          onError={() => setFalloComic(true)}
+        />
+        {fotoActor && (
+          <img
+            className="foto-actor"
+            src={fotoActor}
+            alt={`${personaje.actor}, quien lo interpreta`}
+            title={`Interpretado por ${personaje.actor}`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setFallo(true)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const src = fotoActor;
+  if (!src) {
     const iniciales = personaje.nombre
       .split(/\s+/)
       .map((p) => p[0])
@@ -48,7 +80,7 @@ function Foto({ personaje, className = '' }) {
     <img
       className={`foto ${className}`}
       src={src}
-      alt={personaje.imagen ? personaje.nombre : `${personaje.actor}, quien interpreta a ${personaje.nombre}`}
+      alt={`${personaje.actor}, quien interpreta a ${personaje.nombre}`}
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFallo(true)}
@@ -74,7 +106,7 @@ function Ficha({ personaje, comics, onAgregarDebut, agregando, onCerrar }) {
   const info = EQUIPOS[personaje.equipo];
   const enCatalogo = comicsDelPersonaje(personaje, comics);
   const total = enCatalogo.reduce((suma, c) => suma + (c.precio ?? 0), 0);
-  const debutYaEsta = comics.some((c) => sinTildes(c.titulo) === sinTildes(tituloDebut(personaje)));
+  const debutYaEsta = comics.some((c) => esDebut(personaje, c));
   const { comic, numero, anio, precio } = personaje.primeraAparicion;
 
   useEffect(() => {
@@ -99,7 +131,7 @@ function Ficha({ personaje, comics, onAgregarDebut, agregando, onCerrar }) {
 
         <div className="ficha-lateral">
           <Foto personaje={personaje} className="ficha-foto" />
-          {!personaje.imagen && <CreditoFoto foto={personaje.foto} />}
+          <CreditoFoto foto={personaje.foto} />
           <dl className="ficha-datos">
             <div>
               <dt>Actor / actriz</dt>
@@ -129,6 +161,16 @@ function Ficha({ personaje, comics, onAgregarDebut, agregando, onCerrar }) {
           <p className="ficha-bio">{personaje.biografia}</p>
 
           <h4>Primera aparición</h4>
+          <div className="debut-con-portada">
+            <Portada
+              tamano="mediana"
+              comic={{
+                titulo: comic,
+                numeroEdicion: numero,
+                fechaPublicacion: `${anio}`,
+                editorial: { nombre: 'Marvel Comics' },
+              }}
+            />
           <div className="debut">
             <div>
               <span>Cómic</span>
@@ -144,6 +186,7 @@ function Ficha({ personaje, comics, onAgregarDebut, agregando, onCerrar }) {
               <span>Precio de portada</span>
               <strong>{precioPortada(precio)}</strong>
             </div>
+          </div>
           </div>
           <button
             className="btn btn--primario btn--bloque"
@@ -163,6 +206,7 @@ function Ficha({ personaje, comics, onAgregarDebut, agregando, onCerrar }) {
             <ul className="ficha-comics">
               {enCatalogo.map((c) => (
                 <li key={c.id}>
+                  <Portada comic={c} />
                   <span className="ficha-comic-titulo">{c.titulo}</span>
                   <span className="mono">{c.fechaPublicacion?.slice(0, 4) ?? '—'}</span>
                   <span className="mono">{formatoDinero.format(c.precio ?? 0)}</span>
@@ -218,7 +262,8 @@ export default function Personajes({ editoriales, comics, recargar, notificar })
       const { numero, anio, precio } = personaje.primeraAparicion;
       const mes = String(MES_PORTADA[personaje.id] ?? 1).padStart(2, '0');
       await comicsApi.crear({
-        titulo: tituloDebut(personaje),
+        // Igual que el resto del catálogo: el número va en numeroEdicion, no en el título
+        titulo: personaje.primeraAparicion.comic,
         numeroEdicion: numero,
         fechaPublicacion: `${anio}-${mes}-01`,
         precio,

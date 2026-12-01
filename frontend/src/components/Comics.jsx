@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { comicsApi } from '../api';
+import Portada from './Portada';
 
 // Valores iniciales del formulario (los 5 atributos de Comic + la editorial)
 const FORM_VACIO = {
@@ -237,6 +238,7 @@ export default function Comics({ editoriales, comics, recargar, notificar, confi
           <table>
             <thead>
               <tr>
+                <th aria-label="Portada"></th>
                 <th>Título</th>
                 <th>Edición</th>
                 <th>Publicación</th>
@@ -249,7 +251,7 @@ export default function Comics({ editoriales, comics, recargar, notificar, confi
             <tbody>
               {filtrados.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="vacio">
+                  <td colSpan="8" className="vacio">
                     {comics.length === 0
                       ? 'Ningún cómic catalogado todavía.'
                       : 'Ningún cómic coincide con los filtros.'}
@@ -258,6 +260,9 @@ export default function Comics({ editoriales, comics, recargar, notificar, confi
               )}
               {filtrados.map((c) => (
                 <tr key={c.id} className={editandoId === c.id ? 'fila--editando' : ''}>
+                  <td className="celda-portada">
+                    <Portada comic={c} />
+                  </td>
                   <td className="celda-titulo">{c.titulo}</td>
                   <td className="mono">#{c.numeroEdicion}</td>
                   <td>{mostrarFecha(c.fechaPublicacion)}</td>
