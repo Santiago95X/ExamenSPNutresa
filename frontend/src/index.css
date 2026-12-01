@@ -1485,6 +1485,28 @@ tbody tr:hover {
   color: #ffb3ba;
 }
 
+.alerta--conexion p {
+  margin: 8px 0 6px;
+  font-weight: 500;
+}
+
+.alerta--conexion code {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(5, 7, 10, 0.7);
+  border: 1px solid rgba(255, 61, 79, 0.35);
+  font-family: var(--fuente-mono);
+  font-size: 14px;
+  color: #fff;
+}
+
+.alerta-nota {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .alerta--aviso {
   border-color: var(--dorado);
   background: rgba(245, 196, 81, 0.1);

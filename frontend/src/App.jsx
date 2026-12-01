@@ -44,6 +44,14 @@ export default function App() {
     recargar();
   }, [recargar]);
 
+  // Si la API está apagada, se reintenta cada 5 segundos: apenas el back-end arranque,
+  // la página se reconecta sola sin tener que recargarla.
+  useEffect(() => {
+    if (!errorConexion) return;
+    const intervalo = setInterval(recargar, 5000);
+    return () => clearInterval(intervalo);
+  }, [errorConexion, recargar]);
+
   // Muestra un mensaje temporal en la esquina (tipo: "exito" o "error")
   const notificar = useCallback((texto, tipo = 'exito') => {
     const id = crypto.randomUUID();
@@ -110,7 +118,17 @@ export default function App() {
           ))}
         </section>
 
-        {errorConexion && <div className="alerta alerta--error">{errorConexion}</div>}
+        {errorConexion && (
+          <div className="alerta alerta--error alerta--conexion" role="alert">
+            <strong>{errorConexion}</strong>
+            <p>Para encender la API, abre una terminal en la raíz del proyecto y ejecuta:</p>
+            <code>mvnw.cmd spring-boot:run</code>
+            <span className="alerta-nota">
+              (en Linux o Mac: <code>./mvnw spring-boot:run</code>, o usa <code>iniciar.bat</code> /{' '}
+              <code>iniciar.sh</code> para arrancar todo). Esta página se reconectará sola.
+            </span>
+          </div>
+        )}
 
         <nav className="pestanas" role="tablist">
           <button
